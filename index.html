@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Countdown">
+<title>Countdown</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.svg">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface2: #1c1c26;
+  --border: #2a2a38;
+  --gold: #e8c84a;
+  --gold-dim: #8a7520;
+  --text: #f0eeea;
+  --muted: #5a5a72;
+  --red: #e84a4a;
+  --green: #4ae88a;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  overflow-x: hidden;
+}
+
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bot);
+}
+
+/* ── STARFIELD BG ── */
+.stars {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: white;
+  animation: twinkle var(--dur, 3s) ease-in-out infinite var(--delay, 0s);
+}
+@keyframes twinkle {
+  0%,100%{opacity:0.1;transform:scale(1)}
+  50%{opacity:0.7;transform:scale(1.3)}
+}
+
+/* ── HEADER ── */
+header {
+  position: relative;
+  z-index: 10;
+  padding: 1rem 1.4rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.logo-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.logo-text {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.logo-text span { color: var(--gold); }
+
+.btn-add-top {
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  line-height: 1;
+  transition: transform 0.15s, background 0.15s;
+  flex-shrink: 0;
+}
+.btn-add-top:active { transform: scale(0.9); }
+
+/* ── TABS ── */
+.tabs {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.tab {
+  flex: 1;
+  padding: 0.7rem 0;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+
+.tab.active {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+
+/* ── SCROLL AREA ── */
+.scroll-area {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 1.1rem 5rem;
+}
+
+/* ── EMPTY STATE ── */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 40vh;
+  text-align: center;
+  gap: 0.6rem;
+}
+
+.empty-icon { font-size: 3.5rem; opacity: 0.3; }
+.empty-title { font-size: 1rem; font-weight: 700; color: var(--muted); }
+.empty-sub { font-size: 0.75rem; color: var(--muted); opacity: 0.6; }
+
+/* ── EVENT CARD ── */
+.event-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+  margin-bottom: 0.9rem;
+  position: relative;
+  overflow: hidden;
+  animation: slideUp 0.35s cubic-bezier(0.23,1,0.32,1) both;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card-glow {
+  position: absolute;
+  top: -40px; right: -40px;
+  width: 120px; height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--card-color, rgba(232,200,74,0.15)) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.9rem;
+  gap: 0.5rem;
+}
+
+.card-name {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  flex: 1;
+}
+
+.card-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.btn-icon {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s;
+  color: var(--muted);
+}
+.btn-icon:active { background: var(--border); }
+.btn-icon.delete:active { color: var(--red); }
+
+/* ── COUNTDOWN NUMBERS ── */
+.countdown-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 0.8rem;
+}
+
+.cd-block {
+  background: var(--surface2);
+  border-radius: 10px;
+  padding: 0.6rem 0.3rem;
+  text-align: center;
+}
+
+.cd-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.6rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text);
+  display: block;
+  transition: color 0.4s;
+}
+
+.cd-num.urgent { color: var(--red); }
+.cd-num.soon { color: var(--gold); }
+
+.cd-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: block;
+  margin-top: 0.2rem;
+}
+
+/* ── CARD FOOTER ── */
+.card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+.card-date {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.notif-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.55rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.notif-pill.on { background: rgba(232,200,74,0.15); color: var(--gold); }
+.notif-pill.off { background: var(--surface2); color: var(--muted); }
+
+.past-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.65rem;
+  color: var(--muted);
+  padding: 0.8rem 0;
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+/* ── MODAL OVERLAY ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,10,15,0.85);
+  backdrop-filter: blur(8px);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.modal-overlay.open {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px 24px 0 0;
+  padding: 1.4rem 1.4rem calc(1.4rem + var(--safe-bot));
+  width: 100%;
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.23,1,0.32,1);
+}
+
+.modal-overlay.open .modal {
+  transform: translateY(0);
+}
+
+.modal-handle {
+  width: 36px; height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 0 auto 1.2rem;
+}
+
+.modal-title {
+  font-size: 1.1rem;
+  font-weight: 800;
+  margin-bottom: 1.4rem;
+  color: var(--text);
+}
+
+.field {
+  margin-bottom: 1.2rem;
+}
+
+.field label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.5rem;
+}
+
+.field input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+}
+
+.field input:focus { border-color: var(--gold); }
+.field input::placeholder { color: var(--muted); }
+.field input[type="date"], .field input[type="time"] {
+  color-scheme: dark;
+}
+
+/* Toggle row */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 1.2rem;
+  cursor: pointer;
+}
+
+.toggle-label-wrap { }
+.toggle-label-main { font-size: 0.85rem; font-weight: 600; }
+.toggle-label-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.6rem; color: var(--muted); margin-top: 0.15rem; }
+
+.toggle-switch {
+  width: 44px; height: 24px;
+  background: var(--border);
+  border-radius: 12px;
+  position: relative;
+  transition: background 0.25s;
+  flex-shrink: 0;
+}
+.toggle-switch.on { background: var(--gold); }
+.toggle-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 18px; height: 18px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.25s;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+}
+.toggle-switch.on::after { transform: translateX(20px); }
+
+.btn-submit {
+  width: 100%;
+  padding: 1rem;
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: 12px;
+  font-family: 'Syne', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s;
+}
+.btn-submit:active { transform: scale(0.97); opacity: 0.85; }
+
+.form-err {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--red);
+  margin-top: 0.6rem;
+  display: none;
+  text-align: center;
+}
+
+/* ── NOTIF TOAST ── */
+.toast {
+  position: fixed;
+  bottom: calc(1.2rem + var(--safe-bot));
+  left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  padding: 0.6rem 1.2rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text);
+  letter-spacing: 0.04em;
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: 90vw;
+  text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── INSTALL BANNER ── */
+#install-banner {
+  position: relative;
+  z-index: 10;
+  background: linear-gradient(135deg, rgba(232,200,74,0.12), rgba(232,200,74,0.04));
+  border-bottom: 1px solid rgba(232,200,74,0.2);
+  padding: 0.7rem 1.2rem;
+  display: none;
+  align-items: center;
+  gap: 0.8rem;
+}
+#install-banner.show { display: flex; }
+.install-text { flex: 1; font-size: 0.78rem; color: var(--text); }
+.install-text strong { color: var(--gold); }
+.btn-install {
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: 8px;
+  padding: 0.4rem 0.9rem;
+  font-family: 'Syne', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.btn-dismiss {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0.2rem;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- Stars -->
+<div class="stars" id="stars"></div>
+
+<!-- Install banner -->
+<div id="install-banner">
+  <div class="install-text"><strong>Add to Home Screen</strong> for the full app experience</div>
+  <button class="btn-install" onclick="installPWA()">Install</button>
+  <button class="btn-dismiss" onclick="document.getElementById('install-banner').classList.remove('show')">✕</button>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⏳</div>
+    <div class="logo-text">Count<span>down</span></div>
+  </div>
+  <button class="btn-add-top" onclick="openModal()" aria-label="Add event">+</button>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('upcoming', this)">Upcoming</button>
+  <button class="tab" onclick="switchTab('past', this)">Past</button>
+</div>
+
+<!-- Scroll area -->
+<div class="scroll-area">
+  <div id="events-list"></div>
+</div>
+
+<!-- Add Event Modal -->
+<div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">New Event</div>
+
+    <div class="field">
+      <label>Event Name</label>
+      <input type="text" id="inp-name" placeholder="e.g. Semester exams, Birthday…" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label>Date</label>
+      <input type="date" id="inp-date">
+    </div>
+
+    <div class="field">
+      <label>Time (optional)</label>
+      <input type="time" id="inp-time">
+    </div>
+
+    <div class="toggle-row" id="toggle-wrap" onclick="toggleNotif()">
+      <div class="toggle-label-wrap">
+        <div class="toggle-label-main">🔔 Daily Reminder</div>
+        <div class="toggle-label-sub">Notified each morning</div>
+      </div>
+      <div class="toggle-switch on" id="toggle-sw"></div>
+    </div>
+
+    <button class="btn-submit" onclick="addEvent()">Add Event</button>
+    <div class="form-err" id="form-err"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STARS ────────────────────────────────────────────────────────────────────
+(function() {
+  const c = document.getElementById('stars');
+  for (let i = 0; i < 60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random() * 2 + 0.5;
+    s.style.cssText = `width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--dur:${2+Math.random()*4}s;--delay:${-Math.random()*5}s`;
+    c.appendChild(s);
+  }
+})();
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let events = JSON.parse(localStorage.getItem('cdEvents2') || '[]');
+let toggleOn = true;
+let currentTab = 'upcoming';
+let deferredPrompt = null;
+let swReg = null;
+
+// ── SERVICE WORKER ────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(reg => {
+    swReg = reg;
+    console.log('SW registered');
+    runDailyCheck();
+  }).catch(e => console.warn('SW failed:', e));
+}
+
+// ── PWA INSTALL ───────────────────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('show');
+  showToast('✓ App installed!');
+});
+
+function installPWA() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(() => {
+    deferredPrompt = null;
+    document.getElementById('install-banner').classList.remove('show');
+  });
+}
+
+// ── MODAL ──────────────────────────────────────────────────────────────────────
+function openModal() {
+  document.getElementById('modal').classList.add('open');
+  setTimeout(() => document.getElementById('inp-name').focus(), 350);
+  document.getElementById('form-err').style.display = 'none';
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+// ── TOGGLE ────────────────────────────────────────────────────────────────────
+function toggleNotif() {
+  toggleOn = !toggleOn;
+  document.getElementById('toggle-sw').classList.toggle('on', toggleOn);
+}
+
+// ── NOTIFICATION PERMISSION ───────────────────────────────────────────────────
+async function askNotifPermission() {
+  if (!('Notification' in window)) return false;
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission === 'denied') {
+    showToast('⚠ Notifications blocked in browser settings');
+    return false;
+  }
+  const p = await Notification.requestPermission();
+  return p === 'granted';
+}
+
+// ── DAILY CHECK ───────────────────────────────────────────────────────────────
+function runDailyCheck() {
+  const todayKey = new Date().toDateString();
+  if (localStorage.getItem('cdLastCheck') === todayKey) return;
+  localStorage.setItem('cdLastCheck', todayKey);
+
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage({
+      type: 'DAILY_CHECK',
+      events: events
+    });
+  }
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function getCountdown(dateStr, timeStr) {
+  const dtStr = timeStr ? `${dateStr}T${timeStr}` : `${dateStr}T00:00:00`;
+  const diff = new Date(dtStr) - new Date();
+  if (diff <= 0) return null;
+  return {
+    d: Math.floor(diff / 86400000),
+    h: Math.floor((diff % 86400000) / 3600000),
+    m: Math.floor((diff % 3600000) / 60000),
+    s: Math.floor((diff % 60000) / 1000)
+  };
+}
+
+function daysLeft(dateStr) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(dateStr + 'T00:00:00');
+  return Math.round((target - today) / 86400000);
+}
+
+function fmtDate(dateStr) {
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric'
+  });
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+const CARD_COLORS = [
+  'rgba(232,200,74,0.18)',
+  'rgba(74,232,138,0.15)',
+  'rgba(232,74,74,0.15)',
+  'rgba(74,138,232,0.15)',
+  'rgba(200,74,232,0.15)',
+];
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render() {
+  const list = document.getElementById('events-list');
+  const isPast = currentTab === 'past';
+  const filtered = events.filter(ev => isPast ? daysLeft(ev.dateStr) < 0 : daysLeft(ev.dateStr) >= 0);
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty">
+      <div class="empty-icon">${isPast ? '📭' : '🌌'}</div>
+      <div class="empty-title">${isPast ? 'No past events' : 'Nothing yet'}</div>
+      <div class="empty-sub">${isPast ? 'Completed events will appear here' : 'Tap + to add your first event'}</div>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map((ev, i) => {
+    const cd = getCountdown(ev.dateStr, ev.timeStr);
+    const dl = daysLeft(ev.dateStr);
+    const urgency = dl === 0 ? 'urgent' : dl <= 7 ? 'soon' : '';
+    const glowColor = CARD_COLORS[i % CARD_COLORS.length];
+
+    let cdHtml;
+    if (!cd) {
+      cdHtml = `<div class="past-tag">Event has passed</div>`;
+    } else {
+      cdHtml = `<div class="countdown-row">
+        <div class="cd-block"><span class="cd-num ${urgency}" id="d-${ev.id}">${pad(cd.d)}</span><span class="cd-lbl">days</span></div>
+        <div class="cd-block"><span class="cd-num ${urgency}" id="h-${ev.id}">${pad(cd.h)}</span><span class="cd-lbl">hrs</span></div>
+        <div class="cd-block"><span class="cd-num ${urgency}" id="m-${ev.id}">${pad(cd.m)}</span><span class="cd-lbl">min</span></div>
+        <div class="cd-block"><span class="cd-num ${urgency}" id="s-${ev.id}">${pad(cd.s)}</span><span class="cd-lbl">sec</span></div>
+      </div>`;
+    }
+
+    return `<div class="event-card" style="animation-delay:${i*0.06}s">
+      <div class="card-glow" style="--card-color:${glowColor}"></div>
+      <div class="card-top">
+        <div class="card-name">${ev.name}</div>
+        <div class="card-actions">
+          <button class="btn-icon delete" onclick="deleteEvent('${ev.id}')" title="Delete">🗑</button>
+        </div>
+      </div>
+      ${cdHtml}
+      <div class="card-footer">
+        <div class="card-date">${fmtDate(ev.dateStr)}${ev.timeStr ? ' · ' + ev.timeStr : ''}</div>
+        <div class="notif-pill ${ev.notify ? 'on' : 'off'}">${ev.notify ? '🔔 on' : 'silent'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── TICK ──────────────────────────────────────────────────────────────────────
+function tick() {
+  events.forEach(ev => {
+    const cd = getCountdown(ev.dateStr, ev.timeStr);
+    const dEl = document.getElementById(`d-${ev.id}`);
+    if (!dEl || !cd) return;
+    document.getElementById(`d-${ev.id}`).textContent = pad(cd.d);
+    document.getElementById(`h-${ev.id}`).textContent = pad(cd.h);
+    document.getElementById(`m-${ev.id}`).textContent = pad(cd.m);
+    document.getElementById(`s-${ev.id}`).textContent = pad(cd.s);
+  });
+}
+
+// ── ADD EVENT ─────────────────────────────────────────────────────────────────
+async function addEvent() {
+  const name = document.getElementById('inp-name').value.trim();
+  const dateStr = document.getElementById('inp-date').value;
+  const timeStr = document.getElementById('inp-time').value;
+  const errEl = document.getElementById('form-err');
+
+  if (!name) { errEl.textContent = 'Enter an event name.'; errEl.style.display = 'block'; return; }
+  if (!dateStr) { errEl.textContent = 'Pick a date.'; errEl.style.display = 'block'; return; }
+
+  errEl.style.display = 'none';
+
+  let notify = toggleOn;
+  if (notify) notify = await askNotifPermission();
+
+  const ev = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,5),
+    name, dateStr, timeStr, notify,
+    created: new Date().toISOString()
+  };
+
+  events.unshift(ev);
+  save();
+  closeModal();
+
+  // Reset form
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-date').value = '';
+  document.getElementById('inp-time').value = '';
+
+  // Fire today's notification immediately
+  if (notify && Notification.permission === 'granted') {
+    const dl = daysLeft(dateStr);
+    if (dl >= 0) {
+      const body = dl === 0 ? '🎉 Today!' : dl === 1 ? '⏳ Tomorrow!' : `⏳ ${dl} days to go`;
+      new Notification(`⏳ ${name}`, { body, icon: './icon-192.svg', tag: `cd-${ev.id}` });
+    }
+  }
+
+  // Switch to upcoming tab
+  if (currentTab !== 'upcoming') switchTab('upcoming', document.querySelector('.tab'));
+
+  render();
+  showToast(`✓ "${name}" added`);
+}
+
+// ── DELETE ────────────────────────────────────────────────────────────────────
+function deleteEvent(id) {
+  const ev = events.find(e => e.id === id);
+  events = events.filter(e => e.id !== id);
+  save();
+  render();
+  if (ev) showToast(`"${ev.name}" removed`);
+}
+
+// ── TAB SWITCH ────────────────────────────────────────────────────────────────
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+// ── SAVE ──────────────────────────────────────────────────────────────────────
+function save() { localStorage.setItem('cdEvents2', JSON.stringify(events)); }
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+const todayMin = new Date().toISOString().split('T')[0];
+document.getElementById('inp-date').min = todayMin;
+
+render();
+setInterval(tick, 1000);
+
+// Keyboard close
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+</script>
+</body>
+</html>
